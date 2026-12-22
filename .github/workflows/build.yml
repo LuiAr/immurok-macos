@@ -9,8 +9,13 @@ permissions:
 
 jobs:
   build:
-    # Same image and Xcode choice as release.yml.
-    runs-on: macos-26
+    # macos-26 is the image release.yml uses. macos-15 covers an older system
+    # and still gives a result when one of the two is short of machines.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
         with:
