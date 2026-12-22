@@ -1010,6 +1010,7 @@ class FingerprintViewModel: ObservableObject {
                     Self.isCacheValid = true
                     self.fingerprintNames.removeValue(forKey: slot)
                     self.saveFingerprintNames()
+                    FingerActionStore.shared.setAction(nil, for: slot)
                     NotificationCenter.default.post(name: .fingerprintCacheUpdated, object: nil)
                     NSLog("FingerprintView: new bitmap=0x%02X (cached)", self.fingerprintBitmap)
                 } else {

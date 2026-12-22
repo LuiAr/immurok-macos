@@ -473,6 +473,10 @@ struct DeviceTabView: View {
                     .padding(4)
                 }
 
+                if fpViewModel.isDeviceConnected && !fpViewModel.authSlots.isEmpty {
+                    FingerShortcutsView(fingerprints: fpViewModel)
+                }
+
                 // 双主机面板。取代了原先「槽位徽章 + 独立 Pairing 区块」的
                 // 两段式布局 —— 配对/解绑现在就在各自的主机卡片里。
                 DualHostPanel(viewModel: dualHostVM, appViewModel: viewModel,

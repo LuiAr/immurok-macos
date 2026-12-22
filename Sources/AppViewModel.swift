@@ -811,6 +811,7 @@ class AppViewModel: ObservableObject {
         // 指纹名字存在 UserDefaults、不随配对数据走，必须显式清除，
         // 否则重新绑定后旧名字还在。
         FingerprintViewModel.clearAllNames()
+        FingerActionStore.shared.clearAll()
         NotificationCenter.default.post(name: .fingerprintCacheUpdated, object: nil)
     }
 
