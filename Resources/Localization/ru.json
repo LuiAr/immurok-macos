@@ -178,6 +178,7 @@
   "finger.action.playPause": "Воспроизведение или пауза",
   "finger.action.screenshot": "Сделать снимок экрана",
   "finger.action.soundMute": "Выключить звук Mac",
+  "finger.hud.allowDia": "Разрешите immurok управлять Dia: Системные настройки > Конфиденциальность и безопасность > Автоматизация",
   "finger.hud.failed": "Не удалось нажать кнопку микрофона в %@",
   "finger.hud.live": "Микрофон включён",
   "finger.hud.muted": "Микрофон выключен",

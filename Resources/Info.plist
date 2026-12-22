@@ -24,6 +24,8 @@
 	<string>13.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>immurok uses this to find your call's tab in Dia when you touch the finger that mutes calls.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>immurok uses Bluetooth to connect to your fingerprint authentication device.</string>
 	<key>NSHighResolutionCapable</key>

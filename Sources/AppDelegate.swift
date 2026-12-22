@@ -60,7 +60,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         signal(SIGPIPE, SIG_IGN)
 
         NSLog("immurok App launched (v1.6 - Menu Bar)")
-        Task { @MainActor in LogManager.shared.log("App started") }
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        Task { @MainActor in LogManager.shared.log("App started, version \(version) (\(build))") }
 
         // 接管系统通知（UNUserNotificationCenter delegate + 授权申请）。
         SystemNotifier.shared.activate()
@@ -392,8 +395,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
             // Finger shortcut. Everything above and any prompt still on screen comes first.
             if let action = FingerActionStore.shared.action(for: Int(pageId)) {
-                if self.isAuthPromptVisible() {
-                    LogManager.shared.log("[finger] shortcut skipped: something is asking for authentication")
+                if let prompt = self.visibleAuthPrompt() {
+                    LogManager.shared.log("[finger] shortcut skipped, authentication comes first: \(prompt)")
                 } else {
                     // A finger that stays down would also trigger long-press lock.
                     self.lastAuthFlowAt = Date()
@@ -403,6 +406,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     })
                     return
                 }
+            } else {
+                LogManager.shared.log("[finger] no shortcut assigned to finger \(pageId + 1)")
             }
 
             let isAuthorizationEnabled = SetupManager.shared.isAuthorizationEnabled
@@ -1011,28 +1016,29 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Anything that wants a password or an approval: a focused password field, a Touch ID
     /// sheet, a system authorization window, or immurok's own approval panels.
+    /// Returns which one, for the log.
     @MainActor
-    private func isAuthPromptVisible() -> Bool {
-        if AuthRequestOverlay.shared.isShowing || quickFillPanel?.isVerifying == true { return true }
-        if isSecureInputFocused() || findUsePasswordButton() != nil { return true }
+    private func visibleAuthPrompt() -> String? {
+        if AuthRequestOverlay.shared.isShowing || quickFillPanel?.isVerifying == true { return "immurok panel" }
+        if isSecureInputFocused() { return "password field" }
+        if findUsePasswordButton() != nil { return "Touch ID sheet" }
 
         var focusedRef: CFTypeRef?
         AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(),
                                       kAXFocusedUIElementAttribute as CFString, &focusedRef)
         if let focusedRef, CFGetTypeID(focusedRef) == AXUIElementGetTypeID(),
            AXSecureField.matches(focusedRef as! AXUIElement) {
-            return true
+            return "password field"
         }
 
         // Found by window owner, because these windows can appear without taking focus.
         let promptOwners: Set<String> = ["com.apple.SecurityAgent", AutomationItem.localAuthUIAgentBundleID]
         let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
         let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
-        return windows.contains { window in
-            guard let pid = window[kCGWindowOwnerPID as String] as? pid_t,
-                  let owner = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier else { return false }
-            return promptOwners.contains(owner)
-        }
+        return windows.lazy
+            .compactMap { $0[kCGWindowOwnerPID as String] as? pid_t }
+            .compactMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }
+            .first(where: promptOwners.contains)
     }
 
     /// 把 Automation 条目的密码注入已识别的密码框并按条目策略提交。条目没存密码返回 false（未做任何输入）。

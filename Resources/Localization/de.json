@@ -178,6 +178,7 @@
   "finger.action.playPause": "Wiedergabe oder Pause",
   "finger.action.screenshot": "Bildschirmfoto aufnehmen",
   "finger.action.soundMute": "Mac-Ton stummschalten",
+  "finger.hud.allowDia": "Erlaube immurok, Dia zu steuern: Systemeinstellungen > Datenschutz & Sicherheit > Automation",
   "finger.hud.failed": "Stummschalttaste in %@ nicht erreichbar",
   "finger.hud.live": "Mikrofon an",
   "finger.hud.muted": "Mikrofon stumm",

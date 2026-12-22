@@ -153,6 +153,7 @@
   "finger.action.playPause": "Play or pause",
   "finger.action.screenshot": "Take a screenshot",
   "finger.action.soundMute": "Mute Mac sound",
+  "finger.hud.allowDia": "Allow immurok to control Dia: System Settings > Privacy & Security > Automation",
   "finger.hud.failed": "Could not reach the mute button in %@",
   "finger.hud.live": "Mic on",
   "finger.hud.muted": "Mic muted",

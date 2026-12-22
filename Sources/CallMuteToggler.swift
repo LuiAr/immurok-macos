@@ -9,6 +9,8 @@ import FingerActionKit
 /// contents from accessibility), it brings the call forward, presses the button or sends
 /// the call app's own shortcut, and then returns to the previous app and tab.
 ///
+/// The log says which step failed. It never contains titles, addresses or people's names.
+///
 /// Teams used to offer a local control API, but Microsoft retired it on 30 June 2026.
 @MainActor
 struct CallMuteToggler {
@@ -19,6 +21,8 @@ struct CallMuteToggler {
         case unconfirmed(CallService)
         case noCall
         case failed(CallService)
+        /// macOS does not let immurok control Dia yet.
+        case needsPermission
     }
 
     private struct MicButton {
@@ -32,6 +36,12 @@ struct CallMuteToggler {
         let window: AXUIElement?
         let tab: AXUIElement?
         let previousTab: AXUIElement?
+        var dia: DiaPlace?
+    }
+
+    private struct DiaPlace {
+        let callTab: BrowserTab
+        let tabsToRestore: [BrowserTab]
     }
 
     private static let teamsBundles: Set<String> = ["com.microsoft.teams2", "com.microsoft.teams"]
@@ -42,18 +52,23 @@ struct CallMuteToggler {
 
     func toggle() async -> Result {
         let apps = callApps()
+        log("looking in: \(apps.map { $0.bundleIdentifier ?? "?" }.joined(separator: ", "))")
         let deadline = CFAbsoluteTimeGetCurrent() + 2 * AXAppProbe.scanTimeBudget
         for app in apps {
             if let button = micButton(in: app, deadline: deadline) {
                 return await press(button)
             }
         }
-        for app in apps {
-            if let place = callPlace(in: app) {
-                return await bringForwardAndToggle(place)
+        do {
+            for app in apps {
+                if let place = try callPlace(in: app) {
+                    return await bringForwardAndToggle(place)
+                }
             }
+            return .noCall
+        } catch {
+            return .needsPermission
         }
-        return .noCall
     }
 
     // MARK: - Where a call can be
@@ -76,11 +91,16 @@ struct CallMuteToggler {
 
     private func isBrowser(_ app: NSRunningApplication) -> Bool {
         let bundleID = app.bundleIdentifier ?? ""
-        return AuthContextDetector.webBrowserBundles.contains(bundleID)
+        return isDia(app) || AuthContextDetector.webBrowserBundles.contains(bundleID)
             || Self.webAppPrefixes.contains { bundleID.hasPrefix($0) }
     }
 
-    private func callPlace(in app: NSRunningApplication) -> CallPlace? {
+    private func isDia(_ app: NSRunningApplication) -> Bool {
+        app.bundleIdentifier == DiaBrowser.bundleID
+    }
+
+    private func callPlace(in app: NSRunningApplication) throws -> CallPlace? {
+        if isDia(app), let place = try diaCallPlace(in: app) { return place }
         guard let root = AXAppProbe.responsiveApplication(pid: app.processIdentifier, tag: "call-place") else { return nil }
         if isTeams(app) {
             // A full-screen call in another Space is missing from the window list,
@@ -100,6 +120,14 @@ struct CallMuteToggler {
             }
         }
         return nil
+    }
+
+    private func diaCallPlace(in app: NSRunningApplication) throws -> CallPlace? {
+        let tabs = try DiaBrowser.tabs()
+        log("Dia: \(tabs.count) tabs, call tab \(tabs.callTab == nil ? "not found" : "found")")
+        guard let callTab = tabs.callTab, let service = callTab.service else { return nil }
+        let dia = DiaPlace(callTab: callTab, tabsToRestore: tabs.tabsToRestore(after: callTab))
+        return CallPlace(app: app, service: service, window: nil, tab: nil, previousTab: nil, dia: dia)
     }
 
     /// Browser tabs are radio buttons in the window frame. Page contents are skipped.
@@ -126,32 +154,41 @@ struct CallMuteToggler {
             return micButton(under: root, service: .teams, deadline: deadline)
         }
         var found: MicButton?
+        var pages = 0
         walk(root, deadline: deadline) { element, node in
             guard node.role == "AXWebArea" else { return .descend }
+            pages += 1
             if let service = CallMatcher.service(url: url(of: element)) {
                 found = micButton(under: element, service: service, deadline: deadline)
             }
             return found == nil ? .skipChildren : .stop
         }
+        if found == nil { log("\(app.bundleIdentifier ?? "?"): \(pages) pages readable, no mute button") }
         return found
     }
 
     private func micButton(under root: AXUIElement, service: CallService, deadline: CFAbsoluteTime) -> MicButton? {
         var found: MicButton?
+        var buttons = 0
         walk(root, deadline: deadline) { element, node in
             guard node.role == kAXButtonRole || node.role == kAXCheckBoxRole else { return .descend }
+            buttons += 1
             if CallMatcher.isMicButton(domID: string(element, "AXDOMIdentifier"), label: label(of: element)) {
                 found = MicButton(element: element, service: service)
                 return .stop
             }
             return .skipChildren
         }
+        let timedOut = CFAbsoluteTimeGetCurrent() >= deadline
+        log("\(service.rawValue): mute button \(found == nil ? "not found" : "found") after \(buttons) buttons\(timedOut ? ", out of time" : "")")
         return found
     }
 
     private func press(_ button: MicButton) async -> Result {
         let before = CallMatcher.micState(label: label(of: button.element))
-        guard AXUIElementPerformAction(button.element, kAXPressAction as CFString) == .success else {
+        let error = AXUIElementPerformAction(button.element, kAXPressAction as CFString)
+        log("pressed the mute button: error \(error.rawValue), state before \(before.map { "\($0)" } ?? "unknown")")
+        guard error == .success else {
             return .failed(button.service)
         }
         guard let before else { return .unconfirmed(button.service) }
@@ -166,10 +203,14 @@ struct CallMuteToggler {
     // MARK: - Bringing the call forward
 
     private func bringForwardAndToggle(_ place: CallPlace) async -> Result {
+        log("bringing \(place.app.bundleIdentifier ?? "?") forward")
         let previousApp = NSWorkspace.shared.frontmostApplication
         let result = await toggleInFront(place)
         if let previousTab = place.previousTab {
             AXUIElementPerformAction(previousTab, kAXPressAction as CFString)
+        }
+        for tab in place.dia?.tabsToRestore ?? [] {
+            try? DiaBrowser.show(tab)
         }
         // Go back only if the call is still in front: the user may have moved on.
         if let previousApp, previousApp != place.app, isFrontmost(place.app) {
@@ -180,6 +221,9 @@ struct CallMuteToggler {
 
     private func toggleInFront(_ place: CallPlace) async -> Result {
         bringToFront(place.app)
+        if let dia = place.dia {
+            try? DiaBrowser.show(dia.callTab)
+        }
         if let window = place.window {
             AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
             AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
@@ -189,6 +233,7 @@ struct CallMuteToggler {
             AXUIElementPerformAction(tab, kAXPressAction as CFString)
         }
         guard await waitUntil(timeout: 1.5, { isFrontmost(place.app) && callIsShowing(place) }) else {
+            log("gave up: app in front \(isFrontmost(place.app)), call showing \(callIsShowing(place))")
             return .failed(place.service)
         }
         // The page needs a moment to take keyboard focus after its window comes forward.
@@ -199,8 +244,10 @@ struct CallMuteToggler {
             return await press(button)
         }
         guard isFrontmost(place.app), callIsShowing(place), !addressBarOrPasswordHasFocus() else {
+            log("shortcut not sent: a text field has focus or the call is no longer showing")
             return .failed(place.service)
         }
+        log("sending the call app's own shortcut")
         sendShortcut(for: place.service)
         // Let the shortcut land before another app comes back to the front.
         try? await Task.sleep(nanoseconds: 200_000_000)
@@ -209,6 +256,9 @@ struct CallMuteToggler {
 
     /// Command-D adds a bookmark on any other page, so the browser must show the call.
     private func callIsShowing(_ place: CallPlace) -> Bool {
+        if let dia = place.dia {
+            return (try? DiaBrowser.tabs())?.tabInFront?.id == dia.callTab.id
+        }
         guard place.window != nil else { return true }
         let root = AXUIElementCreateApplication(place.app.processIdentifier)
         guard let focused = element(root, kAXFocusedWindowAttribute) else { return false }
@@ -247,6 +297,10 @@ struct CallMuteToggler {
             try? await Task.sleep(nanoseconds: 50_000_000)
         }
         return true
+    }
+
+    private func log(_ message: String) {
+        LogManager.shared.log("[finger] \(message)")
     }
 
     // MARK: - Reading accessibility

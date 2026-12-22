@@ -178,6 +178,7 @@
   "finger.action.playPause": "再生または一時停止",
   "finger.action.screenshot": "スクリーンショットを撮る",
   "finger.action.soundMute": "Mac の音を消す",
+  "finger.hud.allowDia": "immurok に Dia の制御を許可してください：システム設定 > プライバシーとセキュリティ > オートメーション",
   "finger.hud.failed": "%@ のミュートボタンを操作できませんでした",
   "finger.hud.live": "マイクはオンです",
   "finger.hud.muted": "マイクをミュートしました",

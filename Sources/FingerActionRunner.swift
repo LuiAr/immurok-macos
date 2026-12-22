@@ -21,6 +21,7 @@ final class FingerActionRunner {
             return
         }
         guard AXIsProcessTrusted() else {
+            LogManager.shared.log("[finger] action not run: Accessibility permission is missing")
             FingerActionHUD.shared.show("notify.accessibility.body".localized, symbol: "exclamationmark.triangle")
             return
         }
@@ -55,8 +56,10 @@ final class FingerActionRunner {
     private func toggleCallMute() {
         isRunning = true
         Task { @MainActor in
+            let startedAt = Date()
             let result = await CallMuteToggler().toggle()
-            LogManager.shared.log("[finger] call mute: \(result)")
+            let milliseconds = Int(Date().timeIntervalSince(startedAt) * 1000)
+            LogManager.shared.log("[finger] call mute result: \(result) after \(milliseconds) ms")
             show(result)
             isRunning = false
             lastFinishedAt = Date()
@@ -74,6 +77,8 @@ final class FingerActionRunner {
             hud.show("finger.hud.unconfirmed".localized(service.rawValue), symbol: "questionmark.circle")
         case .noCall:
             hud.show("finger.hud.noCall".localized, symbol: "phone.down")
+        case .needsPermission:
+            hud.show("finger.hud.allowDia".localized, symbol: "exclamationmark.triangle")
         case .failed(let service):
             hud.show("finger.hud.failed".localized(service.rawValue), symbol: "exclamationmark.triangle")
         }

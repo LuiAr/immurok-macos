@@ -178,6 +178,7 @@
   "finger.action.playPause": "Lecture ou pause",
   "finger.action.screenshot": "Faire une capture d’écran",
   "finger.action.soundMute": "Couper le son du Mac",
+  "finger.hud.allowDia": "Autorisez immurok à contrôler Dia : Réglages Système > Confidentialité et sécurité > Automatisation",
   "finger.hud.failed": "Bouton micro inaccessible dans %@",
   "finger.hud.live": "Micro activé",
   "finger.hud.muted": "Micro coupé",

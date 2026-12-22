@@ -178,6 +178,7 @@
   "finger.action.playPause": "Reproduzir ou pausar",
   "finger.action.screenshot": "Fazer uma captura de tela",
   "finger.action.soundMute": "Silenciar o som do Mac",
+  "finger.hud.allowDia": "Permita que o immurok controle o Dia: Ajustes do Sistema > Privacidade e Segurança > Automação",
   "finger.hud.failed": "Não foi possível acessar o botão de silenciar do %@",
   "finger.hud.live": "Microfone ligado",
   "finger.hud.muted": "Microfone silenciado",
