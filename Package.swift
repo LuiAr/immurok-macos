@@ -13,9 +13,13 @@ let package = Package(
             name: "AuthInjectionKit",
             path: "AuthInjectionKit"
         ),
+        .target(
+            name: "FingerActionKit",
+            path: "FingerActionKit"
+        ),
         .executableTarget(
             name: "immurokApp",
-            dependencies: ["FirmwareUpdateKit", "AuthInjectionKit"],
+            dependencies: ["FirmwareUpdateKit", "AuthInjectionKit", "FingerActionKit"],
             path: "Sources"
         ),
         .executableTarget(
@@ -31,6 +35,11 @@ let package = Package(
             name: "AuthInjectionKitTests",
             dependencies: ["AuthInjectionKit"],
             path: "Tests/AuthInjectionKitTests"
+        ),
+        .testTarget(
+            name: "FingerActionKitTests",
+            dependencies: ["FingerActionKit"],
+            path: "Tests/FingerActionKitTests"
         ),
         .testTarget(
             name: "LocalizationTests",

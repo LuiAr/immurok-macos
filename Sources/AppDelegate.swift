@@ -390,6 +390,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
 
+            // Finger shortcut. Everything above and any prompt still on screen comes first.
+            if let action = FingerActionStore.shared.action(for: Int(pageId)) {
+                if self.isAuthPromptVisible() {
+                    LogManager.shared.log("[finger] shortcut skipped: something is asking for authentication")
+                } else {
+                    // A finger that stays down would also trigger long-press lock.
+                    self.lastAuthFlowAt = Date()
+                    FingerActionRunner.shared.run(action, lockMac: {
+                        self.pamSocketServer?.clearPreAuthorization()
+                        self.lockScreen()
+                    })
+                    return
+                }
+            }
+
             let isAuthorizationEnabled = SetupManager.shared.isAuthorizationEnabled
             guard isAuthorizationEnabled else {
                 NSLog("Authorization feature disabled, ignoring fingerprint")
@@ -992,6 +1007,32 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         var subrole: CFTypeRef?
         AXUIElementCopyAttributeValue(focusedElement as! AXUIElement, kAXSubroleAttribute as CFString, &subrole)
         return (subrole as? String) == "AXSecureTextField"
+    }
+
+    /// Anything that wants a password or an approval: a focused password field, a Touch ID
+    /// sheet, a system authorization window, or immurok's own approval panels.
+    @MainActor
+    private func isAuthPromptVisible() -> Bool {
+        if AuthRequestOverlay.shared.isShowing || quickFillPanel?.isVerifying == true { return true }
+        if isSecureInputFocused() || findUsePasswordButton() != nil { return true }
+
+        var focusedRef: CFTypeRef?
+        AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(),
+                                      kAXFocusedUIElementAttribute as CFString, &focusedRef)
+        if let focusedRef, CFGetTypeID(focusedRef) == AXUIElementGetTypeID(),
+           AXSecureField.matches(focusedRef as! AXUIElement) {
+            return true
+        }
+
+        // Found by window owner, because these windows can appear without taking focus.
+        let promptOwners: Set<String> = ["com.apple.SecurityAgent", AutomationItem.localAuthUIAgentBundleID]
+        let options: CGWindowListOption = [.optionOnScreenOnly, .excludeDesktopElements]
+        let windows = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
+        return windows.contains { window in
+            guard let pid = window[kCGWindowOwnerPID as String] as? pid_t,
+                  let owner = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier else { return false }
+            return promptOwners.contains(owner)
+        }
     }
 
     /// 把 Automation 条目的密码注入已识别的密码框并按条目策略提交。条目没存密码返回 false（未做任何输入）。
