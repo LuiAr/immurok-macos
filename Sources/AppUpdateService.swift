@@ -23,6 +23,9 @@ final class AppUpdateService: ObservableObject {
     @Published private(set) var updateAvailable = false  // 菜单栏橙点 + 菜单项
 
     static let latestReleaseURL = URL(string: "https://api.github.com/repos/immurok/app-macos/releases/latest")!
+    /// Off in this fork: the official package would replace this build and remove
+    /// its own features. Firmware updates (FirmwareUpdateService) are separate and stay on.
+    static let officialUpdatesEnabled = false
     static let checkInterval: TimeInterval = 24 * 3600
     /// 下载的 pkg 必须由本项目 Developer ID Team 签名（URLSession 下载无
     /// quarantine 标记，Gatekeeper 不会替我们把关，必须自验）
@@ -56,6 +59,7 @@ final class AppUpdateService: ObservableObject {
 
     /// 24h 内不重复（force 忽略间隔，供"检查更新"按钮）。检查失败静默，手动检查时提示。
     func checkIfDue(force: Bool = false) {
+        guard Self.officialUpdatesEnabled else { return }
         let last = UserDefaults.standard.double(forKey: Self.kLastCheck)
         if !force && Date().timeIntervalSince1970 - last < Self.checkInterval { return }
         switch state {
