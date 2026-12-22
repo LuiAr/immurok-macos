@@ -27,6 +27,7 @@ class ImmurokSecurity {
     // MARK: - State
 
     private var ephemeralPrivateKey: P256.KeyAgreement.PrivateKey?
+    private let pamKeyIdCache = PamKeyIdCache()
 
     // MARK: - ECDH Pairing
 
@@ -160,7 +161,10 @@ class ImmurokSecurity {
     }
 
     func loadOrCreatePamKey() -> Data? {
-        if let k = loadPamKey() { return k }
+        if let k = loadPamKey() {
+            pamKeyIdCache.remember(Self.pamKeyId(key: k))
+            return k
+        }
         var k = Data(count: 32)
         let rc = k.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }
         guard rc == errSecSuccess else {
@@ -168,12 +172,14 @@ class ImmurokSecurity {
             return nil
         }
         saveToKeychain(service: keychainServicePamKey, data: k)
+        pamKeyIdCache.forget()
         NSLog("ImmurokSecurity: pam_key generated")
         return loadPamKey()
     }
 
     func pamKeyId() -> String? {
-        loadPamKey().map { Self.pamKeyId(key: $0) }
+        guard existsInKeychain(service: keychainServicePamKey) else { return nil }
+        return pamKeyIdCache.id { loadPamKey().map { Self.pamKeyId(key: $0) } }
     }
 
     func deletePamKey() {
@@ -204,7 +210,7 @@ class ImmurokSecurity {
     // MARK: - Pairing Status
 
     var isPaired: Bool {
-        loadFromKeychain(service: keychainServiceSharedKey) != nil
+        existsInKeychain(service: keychainServiceSharedKey)
     }
 
     // MARK: - 双主机登记
@@ -231,7 +237,7 @@ class ImmurokSecurity {
     }
 
     func hasPassword() -> Bool {
-        loadFromKeychain(service: keychainServicePassword) != nil
+        existsInKeychain(service: keychainServicePassword)
     }
 
     func clearPassword() {
@@ -269,7 +275,7 @@ class ImmurokSecurity {
     }
 
     func hasAppleIDPassword() -> Bool {
-        loadFromKeychain(service: keychainServiceAppleIDPassword) != nil
+        existsInKeychain(service: keychainServiceAppleIDPassword)
     }
 
     func clearAppleIDPassword() {
@@ -292,7 +298,7 @@ class ImmurokSecurity {
     }
 
     func hasOnePasswordPassword() -> Bool {
-        loadFromKeychain(service: keychainServiceOnePasswordPassword) != nil
+        existsInKeychain(service: keychainServiceOnePasswordPassword)
     }
 
     func clearOnePasswordPassword() {
@@ -314,7 +320,7 @@ class ImmurokSecurity {
     }
 
     func hasBitwardenPassword() -> Bool {
-        loadFromKeychain(service: keychainServiceBitwardenPassword) != nil
+        existsInKeychain(service: keychainServiceBitwardenPassword)
     }
 
     func clearBitwardenPassword() {
@@ -346,7 +352,7 @@ class ImmurokSecurity {
         guard let data = loadFromKeychain(service: service) else { return nil }
         return String(data: data, encoding: .utf8)
     }
-    func hasSecret(service: String) -> Bool { loadFromKeychain(service: service) != nil }
+    func hasSecret(service: String) -> Bool { existsInKeychain(service: service) }
     func deleteSecret(service: String) { deleteFromKeychain(service: service) }
 
     /// 枚举本 App 写入的所有自定义 Automation 条目 service（前缀匹配），供卸载清理。
@@ -399,6 +405,19 @@ class ImmurokSecurity {
             return result as? Data
         }
         return nil
+    }
+
+    /// Looks only at the item's attributes. Unlike reading its data, this never makes macOS
+    /// ask the user for access.
+    private func existsInKeychain(service: String) -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: keychainAccount,
+            kSecReturnAttributes as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        return SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess
     }
 
     private func deleteFromKeychain(service: String) {
