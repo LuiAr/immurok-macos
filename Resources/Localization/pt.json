@@ -184,7 +184,7 @@
   "finger.hud.muted": "Microfone silenciado",
   "finger.hud.noCall": "Nenhuma chamada do Meet ou Teams encontrada",
   "finger.hud.unconfirmed": "Silenciar acionado no %@. Confira a chamada.",
-  "finger.shortcuts.hint": "Escolha o que cada dedo faz ao tocar na chave. Desbloqueio, senhas e autorizações sempre vêm primeiro, e manter um dedo atribuído não bloqueia a tela.",
+  "finger.shortcuts.hint": "Escolha o que cada dedo faz ao tocar na chave. Desbloqueio, senhas e autorizações sempre vêm primeiro. Se manter um dedo no sensor bloquear a tela, a ação espera um instante para confirmar que você não está mantendo o dedo.",
   "finger.shortcuts.title": "Atalhos por dedo",
   "fingerprint.add": "Adicionar impressão",
   "fingerprint.count": "%1$d impressão(ões) digital(is) cadastrada(s) (máx. %2$d)",

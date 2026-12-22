@@ -159,7 +159,7 @@
   "finger.hud.muted": "Mic muted",
   "finger.hud.noCall": "No Meet or Teams call found",
   "finger.hud.unconfirmed": "Mute pressed in %@. Check the call.",
-  "finger.shortcuts.hint": "Choose what each finger does when you touch the key. Unlocking, passwords and approvals always come first, and holding an assigned finger does not lock the screen.",
+  "finger.shortcuts.hint": "Choose what each finger does when you touch the key. Unlocking, passwords and approvals always come first. If holding a finger locks the screen, the action waits a moment to check that you are not holding.",
   "finger.shortcuts.title": "Finger Shortcuts",
   "fingerprint.add": "Add Fingerprint",
   "fingerprint.count": "%1$d fingerprint(s) enrolled (max %2$d)",

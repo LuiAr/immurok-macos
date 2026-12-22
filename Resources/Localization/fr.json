@@ -184,7 +184,7 @@
   "finger.hud.muted": "Micro coupé",
   "finger.hud.noCall": "Aucun appel Meet ou Teams trouvé",
   "finger.hud.unconfirmed": "Bouton micro actionné dans %@. Vérifiez l’appel.",
-  "finger.shortcuts.hint": "Choisissez l’action de chaque doigt au toucher de la clé. Le déverrouillage, les mots de passe et les autorisations passent toujours en premier, et maintenir un doigt attribué ne verrouille pas l’écran.",
+  "finger.shortcuts.hint": "Choisissez l’action de chaque doigt au toucher de la clé. Le déverrouillage, les mots de passe et les autorisations passent toujours en premier. Si maintenir un doigt verrouille l’écran, l’action attend un instant pour vérifier que vous ne maintenez pas le doigt.",
   "finger.shortcuts.title": "Raccourcis par doigt",
   "fingerprint.add": "Ajouter une empreinte",
   "fingerprint.count": "%1$d empreinte(s) enregistrée(s) (max %2$d)",

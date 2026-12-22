@@ -11,11 +11,45 @@ final class FingerActionRunner {
     private static let repeatWindow: TimeInterval = 0.5
 
     private var isRunning = false
+    private var waiting: Task<Void, Never>?
     private var lastFinishedAt = Date.distantPast
 
     private init() {}
 
-    func run(_ action: FingerAction, lockMac: () -> Void) {
+    /// Runs the action, after a short wait when holding the finger would lock the Mac.
+    /// `mayRun` is asked again after the wait, because a prompt can appear meanwhile.
+    func run(_ action: FingerAction, matchedAt: Date, holdLocksMac: Bool,
+             mayRun: @escaping @MainActor () -> Bool, lockMac: @escaping @MainActor () -> Void) {
+        guard waiting == nil else {
+            LogManager.shared.log("[finger] action ignored: previous one is still waiting")
+            return
+        }
+        let elapsed = Date().timeIntervalSince(matchedAt)
+        guard let wait = HoldToLock.wait(for: action, sinceMatch: elapsed, isEnabled: holdLocksMac) else {
+            runNow(action, lockMac: lockMac)
+            return
+        }
+        waiting = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            guard let self, !Task.isCancelled else { return }
+            self.waiting = nil
+            guard mayRun() else {
+                LogManager.shared.log("[finger] action not run: locked or authentication started meanwhile")
+                return
+            }
+            self.runNow(action, lockMac: lockMac)
+        }
+    }
+
+    /// The finger is being held, so the touch was meant to lock the Mac.
+    func cancelWaiting() {
+        guard let waiting else { return }
+        waiting.cancel()
+        self.waiting = nil
+        LogManager.shared.log("[finger] action dropped: the finger is being held")
+    }
+
+    private func runNow(_ action: FingerAction, lockMac: @MainActor () -> Void) {
         guard !isRunning, Date().timeIntervalSince(lastFinishedAt) > Self.repeatWindow else {
             LogManager.shared.log("[finger] action ignored: previous one just ran")
             return

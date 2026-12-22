@@ -278,6 +278,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Fingerprint Match Handler
 
     private func handleFingerprintMatch(pageId: UInt16) {
+        let matchedAt = Date()
         // Reject if device not verified (challenge-response failed)
         guard BLEManager.shared.isDeviceVerified else {
             NSLog("Fingerprint match ignored: device not verified")
@@ -398,12 +399,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 if let prompt = self.visibleAuthPrompt() {
                     LogManager.shared.log("[finger] shortcut skipped, authentication comes first: \(prompt)")
                 } else {
-                    // A finger that stays down would also trigger long-press lock.
-                    self.lastAuthFlowAt = Date()
-                    FingerActionRunner.shared.run(action, lockMac: {
-                        self.pamSocketServer?.clearPreAuthorization()
-                        self.lockScreen()
-                    })
+                    FingerActionRunner.shared.run(
+                        action,
+                        matchedAt: matchedAt,
+                        holdLocksMac: UserDefaults.standard.bool(forKey: "immurok.screenLockEnabled"),
+                        mayRun: { !self.isScreenLocked() && self.visibleAuthPrompt() == nil },
+                        lockMac: {
+                            // Already locking, so the hold report that may follow is not needed.
+                            self.lastAuthFlowAt = Date()
+                            self.pamSocketServer?.clearPreAuthorization()
+                            self.lockScreen()
+                        }
+                    )
                     return
                 }
             } else {
@@ -877,6 +884,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in LogManager.shared.log("Lock request ignored (feature disabled)") }
             return
         }
+        // BLEManager delivers both callbacks on the main queue.
+        MainActor.assumeIsolated { FingerActionRunner.shared.cancelWaiting() }
         if isScreenLocked() {
             NSLog("Lock request ignored: screen already locked")
             Task { @MainActor in LogManager.shared.log("Lock request ignored (already locked)") }
