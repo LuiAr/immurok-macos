@@ -71,8 +71,10 @@ struct SoftwareUpdateView: View {
                 Text("v\(appService.installedVersion)")
                     .fontWeight(.medium)
             }
-            appStatusContent
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if AppUpdateService.officialUpdatesEnabled {
+                appStatusContent
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
 
             // ---- 设备固件 ----
             sectionHeader("update.section.firmware".localized, icon: "cpu")
